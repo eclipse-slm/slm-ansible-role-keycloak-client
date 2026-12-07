@@ -101,7 +101,7 @@
   register: output_create_client_protocol_mapper
 
 - name: "KEYCLOAK_CLIENT | Assign client role 'realm-admin' to service account of client '{{ _keycloak_client.client_id }}'"
-  when: _keycloak_client.assign_client_role_to_service_account | default(false)
+  when: _keycloak_client.assign_client_role_to_service_account | default(false) | bool
   ansible.builtin.include_tasks: "{{ role_path }}/tasks/roles/assign_client_role_to_service_account.yml"
   vars:
     _client_id: "realm-management"
@@ -112,7 +112,7 @@
     var: _keycloak_client
 
 - name: "KEYCLOAK_CLIENT | Store config of Keycloak client '{{ _keycloak_client.client_id }}' in Consul"
-  when: _keycloak_client_store_config_consul | default(true)
+  when: _keycloak_client_store_config_consul | default(true) | bool
   ansible.builtin.include_tasks: "{{ role_path }}/tasks/clients/store_client_config_consul.yml"
   vars:
     client_id: "{{ _keycloak_client.client_id }}"
