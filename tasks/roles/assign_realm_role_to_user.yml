@@ -35,7 +35,7 @@
 
 - name: "KEYCLOAK_CLIENT | Set fact '_keycloak_realm_name_role' for realm role '{{ _realm_role_name }}'"
   ansible.builtin.set_fact:
-    _keycloak_realm_name_role: "{{ output_get_realm_roles.json | json_query(query) | first }} "
+    _keycloak_realm_name_role: "{{ output_get_realm_roles.json | json_query(query) | first }}"
   vars:
     query: "[?name=='{{ _realm_role_name }}']"
 
