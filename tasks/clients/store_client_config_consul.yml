@@ -15,6 +15,7 @@
   ansible.builtin.include_tasks: "{{ role_path }}/tasks/clients/get_oidc-keycloak-json.yml"
 
 - name: "KEYCLOAK_CLIENT | Store config of Keycloak client '{{ client_id }}' in Consul"
+  no_log: "{{ not (slm_log_secrets | default(false) | bool) }}"
   community.general.consul_kv:
     scheme: "{{ ENV.CONSUL.SCHEME.INTERNAL }}"
     host: "{{ ENV.CONSUL.HOST.INTERNAL }}"

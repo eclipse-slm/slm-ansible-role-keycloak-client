@@ -443,3 +443,9 @@ MIT-0 - See [LICENSE](https://spdx.org/licenses/MIT-0.html) for details.
 - **Role Name**: keycloak_client
 
 This role is part of the [SLM (Software Lifecycle Management)](https://github.com/eclipse-slm) project.
+
+## Secrets in the output
+
+Tasks that handle passwords, tokens, client secrets or configs read from Consul run with `no_log`, because the
+installer log is shown in the installer UI. For debugging, run with `-e slm_log_secrets=true` to see their output;
+never share such a log.

@@ -9,6 +9,7 @@
       - (_keycloak_client_id is defined) and (_keycloak_client_id|length > 0)           # Definition of the client to be created
 
 - name: "KEYCLOAK_CLIENT | Get client by client ID '{{ _keycloak_client_id }}'"
+  no_log: "{{ not (slm_log_secrets | default(false) | bool) }}"
   ansible.builtin.uri:
     url: "{{ keycloak.url.external }}/admin/realms/{{ _keycloak_realm_name }}/clients?clientId={{ _keycloak_client_id }}"
     validate_certs: false
@@ -19,6 +20,7 @@
 
 ### Outputs:
 - name: "KEYCLOAK_CLIENT | Set fact for client with ID '{{ _keycloak_client_id }}'"
+  no_log: "{{ not (slm_log_secrets | default(false) | bool) }}"
   when: output_get_client.json | length > 0
   ansible.builtin.set_fact:
     keycloak_client: "{{ output_get_client.json[0] }}"
