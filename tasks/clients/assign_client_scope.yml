@@ -40,4 +40,5 @@
     headers:
       authorization: "Bearer {{ _keycloak_access_token }}"
     status_code: 204
+  changed_when: true
   when: _keycloak_client_scope_name not in (output_get_assigned_client_scopes.json | map(attribute='name') | list)

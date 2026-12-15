@@ -75,7 +75,7 @@
 - name: "Assert the client options"
   ansible.builtin.assert:
     that:
-      - output_test_public_client.json[0].redirectUris == ["http://127.0.0.1/*", "http://localhost/*"]
+      - output_test_public_client.json[0].redirectUris | sort == ["http://127.0.0.1/*", "http://localhost/*"]
       - output_test_public_client.json[0].webOrigins == ["+"]
       - output_test_public_client.json[0].attributes['pkce.code.challenge.method'] == "S256"
       - output_test_public_client.json[0].attributes['standard.token.exchange.enabled'] == "true"

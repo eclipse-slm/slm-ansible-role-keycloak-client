@@ -95,7 +95,7 @@
 - name: "KEYCLOAK_CLIENT | Update existing Keycloak client '{{ _keycloak_client.client_id }}' with the given options"
   when:
     - _keycloak_client_desired | length > 0
-    - _keycloak_client_desired != keycloak_client
+    - (_keycloak_client_desired | combine({'redirectUris': _keycloak_client_desired.redirectUris | default([]) | sort, 'webOrigins': _keycloak_client_desired.webOrigins | default([]) | sort})) != (keycloak_client | combine({'redirectUris': keycloak_client.redirectUris | default([]) | sort, 'webOrigins': keycloak_client.webOrigins | default([]) | sort}))
   no_log: "{{ not (slm_log_secrets | default(false) | bool) }}"
   ansible.builtin.uri:
     url: "{{ keycloak.url.external }}/admin/realms/{{ _keycloak_realm_name }}/clients/{{ client_uuid }}"
@@ -106,6 +106,7 @@
     body_format: json
     body: "{{ _keycloak_client_desired }}"
     status_code: 204
+  changed_when: true
 
 - name: "KEYCLOAK_CLIENT | Assign default client scopes to '{{ _keycloak_client.client_id }}'"
   when: _keycloak_client.default_client_scopes is defined
