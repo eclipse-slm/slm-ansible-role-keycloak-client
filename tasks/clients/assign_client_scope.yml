@@ -23,6 +23,15 @@
   ansible.builtin.fail:
     msg: "Client scope '{{ _keycloak_client_scope_name }}' not found in realm '{{ _keycloak_realm_name }}'"
 
+- name: "KEYCLOAK_CLIENT | Get {{ _keycloak_client_scope_kind }} client scopes of client '{{ client_uuid }}'"
+  ansible.builtin.uri:
+    url: "{{ keycloak.url.external }}/admin/realms/{{ _keycloak_realm_name }}/clients/{{ client_uuid }}/{{ _keycloak_client_scope_kind }}-client-scopes"
+    validate_certs: false
+    method: GET
+    headers:
+      authorization: "Bearer {{ _keycloak_access_token }}"
+  register: output_get_assigned_client_scopes
+
 - name: "KEYCLOAK_CLIENT | Assign client scope '{{ _keycloak_client_scope_name }}' as {{ _keycloak_client_scope_kind }} scope"
   ansible.builtin.uri:
     url: "{{ keycloak.url.external }}/admin/realms/{{ _keycloak_realm_name }}/clients/{{ client_uuid }}/{{ _keycloak_client_scope_kind }}-client-scopes/{{ (output_get_client_scopes.json | selectattr('name', 'equalto', _keycloak_client_scope_name) | first).id }}"
@@ -31,4 +40,4 @@
     headers:
       authorization: "Bearer {{ _keycloak_access_token }}"
     status_code: 204
-  changed_when: true
+  when: _keycloak_client_scope_name not in (output_get_assigned_client_scopes.json | map(attribute='name') | list)
