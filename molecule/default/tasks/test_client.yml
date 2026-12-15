@@ -15,3 +15,86 @@
           config:
             full_path: false
         audience: true
+
+# Optional inputs: redirect URIs, PKCE, attributes, client scopes
+- name: "Create client scope 'test-scope-a' and 'test-scope-b' (twice: idempotent)"
+  ansible.builtin.include_role:
+    name: ../../../slm-ansible-role-keycloak-client
+    tasks_from: "clients/create_client_scope.yml"
+  vars:
+    _keycloak_realm_name: "{{ realm.name }}"
+    _keycloak_client_scope_name: "{{ item }}"
+    _keycloak_client_scope_description: "Test scope"
+  loop: ["test-scope-a", "test-scope-b", "test-scope-a"]
+
+- name: "Create client with redirect URIs, PKCE, attributes and scopes"
+  ansible.builtin.include_role:
+    name: ../../../slm-ansible-role-keycloak-client
+    tasks_from: "clients/create_client.yml"
+  vars:
+    _keycloak_realm_name: "{{ realm.name }}"
+    _keycloak_client_store_config_consul: false
+    _keycloak_client:
+      client_id: "test-public-client"
+      public_client: true
+      service_accounts_enabled: false
+      redirect_uris: ["http://127.0.0.1/*", "http://localhost/*"]
+      web_origins: ["+"]
+      pkce_method: "S256"
+      attributes:
+        standard.token.exchange.enabled: "true"
+      direct_access_grants_enabled: false
+      default_client_scopes: ["test-scope-a"]
+      optional_client_scopes: ["test-scope-b"]
+
+- name: "Get the client with options"
+  ansible.builtin.uri:
+    url: "{{ keycloak.url.external }}/admin/realms/{{ realm.name }}/clients?clientId=test-public-client"
+    headers:
+      authorization: "Bearer {{ _keycloak_access_token }}"
+  register: output_test_public_client
+
+- name: "Get the default and optional scopes of the client"
+  ansible.builtin.uri:
+    url: "{{ keycloak.url.external }}/admin/realms/{{ realm.name }}/clients/{{ output_test_public_client.json[0].id }}/{{ item }}-client-scopes"
+    headers:
+      authorization: "Bearer {{ _keycloak_access_token }}"
+  loop: ["default", "optional"]
+  register: output_test_public_client_scopes
+
+- name: "Assert the client options"
+  ansible.builtin.assert:
+    that:
+      - output_test_public_client.json[0].redirectUris == ["http://127.0.0.1/*", "http://localhost/*"]
+      - output_test_public_client.json[0].webOrigins == ["+"]
+      - output_test_public_client.json[0].attributes['pkce.code.challenge.method'] == "S256"
+      - output_test_public_client.json[0].attributes['standard.token.exchange.enabled'] == "true"
+      - output_test_public_client.json[0].directAccessGrantsEnabled == false
+      - "'test-scope-a' in (output_test_public_client_scopes.results[0].json | map(attribute='name'))"
+      - "'test-scope-b' in (output_test_public_client_scopes.results[1].json | map(attribute='name'))"
+
+- name: "Update the existing client (409) with a changed redirect URI"
+  ansible.builtin.include_role:
+    name: ../../../slm-ansible-role-keycloak-client
+    tasks_from: "clients/create_client.yml"
+  vars:
+    _keycloak_realm_name: "{{ realm.name }}"
+    _keycloak_client_store_config_consul: false
+    _keycloak_client:
+      client_id: "test-public-client"
+      public_client: true
+      service_accounts_enabled: false
+      redirect_uris: ["http://127.0.0.1:33418/*"]
+
+- name: "Get the updated client"
+  ansible.builtin.uri:
+    url: "{{ keycloak.url.external }}/admin/realms/{{ realm.name }}/clients?clientId=test-public-client"
+    headers:
+      authorization: "Bearer {{ _keycloak_access_token }}"
+  register: output_test_public_client_updated
+
+- name: "Assert the update kept the other options"
+  ansible.builtin.assert:
+    that:
+      - output_test_public_client_updated.json[0].redirectUris == ["http://127.0.0.1:33418/*"]
+      - output_test_public_client_updated.json[0].attributes['pkce.code.challenge.method'] == "S256"

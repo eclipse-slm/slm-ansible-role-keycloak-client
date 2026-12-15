@@ -18,9 +18,24 @@
 # - _keycloak_client_store_config_consul=true|false             # Whether to store the config of the created Keycloak client in Consul (default: true)
 # - _keycloak_client.protocol_mappers=...                       # Protocol mappers to be created for the Keycloak client
 # - _keycloak_client.assign_client_role_to_service_account=...  # Whether to assign a client role to the service account of the Keycloak client
+# - _keycloak_client.redirect_uris=[...]                        # Valid redirect URIs (default: ["*"])
+# - _keycloak_client.web_origins=[...]                          # Allowed web origins (default: ["*"])
+# - _keycloak_client.pkce_method="S256"                         # Sets the attribute 'pkce.code.challenge.method'
+# - _keycloak_client.attributes={...}                           # Additional client attributes (merged), e.g. standard.token.exchange.enabled: "true"
+# - _keycloak_client.standard_flow_enabled=true|false           # Authorization code flow (Keycloak default: true)
+# - _keycloak_client.direct_access_grants_enabled=true|false    # Direct access grants (Keycloak default: true)
+# - _keycloak_client.default_client_scopes=[...]                # Names of client scopes to assign as default scopes
+# - _keycloak_client.optional_client_scopes=[...]               # Names of client scopes to assign as optional scopes
 
 - name: "KEYCLOAK_CLIENT | Get Keycloak admin access token"
   ansible.builtin.include_tasks: "{{ role_path }}/tasks/authentication/get_admin_access_token.yml"
+
+- name: "KEYCLOAK_CLIENT | Compose attributes of Keycloak client '{{ _keycloak_client.client_id }}'"
+  ansible.builtin.set_fact:
+    _keycloak_client_attributes: >-
+      {{ {'post.logout.redirect.uris': '+'}
+         | combine({'pkce.code.challenge.method': _keycloak_client.pkce_method} if _keycloak_client.pkce_method is defined else {})
+         | combine(_keycloak_client.attributes | default({})) }}
 
 - name: "KEYCLOAK_CLIENT | Create Keycloak client '{{ _keycloak_client.client_id }}'"
   ansible.builtin.uri:
@@ -37,12 +52,11 @@
       clientAuthenticatorType: "client-secret"
       publicClient: "{{ _keycloak_client.public_client }}"
       serviceAccountsEnabled: "{{ _keycloak_client.service_accounts_enabled }}"
-      redirectUris:
-        - "*"
-      webOrigins:
-        - "*"
-      attributes:
-        post.logout.redirect.uris: "+"
+      redirectUris: "{{ _keycloak_client.redirect_uris | default(['*']) }}"
+      webOrigins: "{{ _keycloak_client.web_origins | default(['*']) }}"
+      attributes: "{{ _keycloak_client_attributes }}"
+      standardFlowEnabled: "{{ _keycloak_client.standard_flow_enabled | default(true) | bool }}"
+      directAccessGrantsEnabled: "{{ _keycloak_client.direct_access_grants_enabled | default(true) | bool }}"
     status_code: 201, 409
   changed_when: output_create_ssp_client.status == 201
   register: output_create_ssp_client
@@ -55,6 +69,48 @@
 - name: "KEYCLOAK_CLIENT | Set client UUID for '{{ _keycloak_client.client_id }}'"
   ansible.builtin.set_fact:
     client_uuid: "{{ keycloak_client.id }}"
+
+- name: "KEYCLOAK_CLIENT | Update existing Keycloak client '{{ _keycloak_client.client_id }}' with the given options"
+  when:
+    - output_create_ssp_client.status == 409
+    - >-
+      ['redirect_uris', 'web_origins', 'pkce_method', 'attributes', 'standard_flow_enabled', 'direct_access_grants_enabled']
+      | select('in', _keycloak_client.keys()) | list | length > 0
+  no_log: "{{ not (slm_log_secrets | default(false) | bool) }}"
+  ansible.builtin.uri:
+    url: "{{ keycloak.url.external }}/admin/realms/{{ _keycloak_realm_name }}/clients/{{ client_uuid }}"
+    validate_certs: false
+    method: PUT
+    headers:
+      authorization: "Bearer {{ _keycloak_access_token }}"
+    body_format: json
+    body: >-
+      {{ keycloak_client
+         | combine({'attributes': (keycloak_client.attributes | default({})) | combine(_keycloak_client_attributes)})
+         | combine({'redirectUris': _keycloak_client.redirect_uris} if _keycloak_client.redirect_uris is defined else {})
+         | combine({'webOrigins': _keycloak_client.web_origins} if _keycloak_client.web_origins is defined else {})
+         | combine({'standardFlowEnabled': _keycloak_client.standard_flow_enabled | bool} if _keycloak_client.standard_flow_enabled is defined else {})
+         | combine({'directAccessGrantsEnabled': _keycloak_client.direct_access_grants_enabled | bool} if _keycloak_client.direct_access_grants_enabled is defined else {}) }}
+    status_code: 204
+  changed_when: true
+
+- name: "KEYCLOAK_CLIENT | Assign default client scopes to '{{ _keycloak_client.client_id }}'"
+  when: _keycloak_client.default_client_scopes is defined
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/clients/assign_client_scope.yml"
+  vars:
+    _keycloak_client_scope_kind: "default"
+  loop: "{{ _keycloak_client.default_client_scopes }}"
+  loop_control:
+    loop_var: _keycloak_client_scope_name
+
+- name: "KEYCLOAK_CLIENT | Assign optional client scopes to '{{ _keycloak_client.client_id }}'"
+  when: _keycloak_client.optional_client_scopes is defined
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/clients/assign_client_scope.yml"
+  vars:
+    _keycloak_client_scope_kind: "optional"
+  loop: "{{ _keycloak_client.optional_client_scopes }}"
+  loop_control:
+    loop_var: _keycloak_client_scope_name
 
 - name: "KEYCLOAK_CLIENT | Create protocol mapper 'Groups' for '{{ _keycloak_client.client_id }}'"
   when: (_keycloak_client.protocol_mappers.groups is defined)
