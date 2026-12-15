@@ -62,6 +62,16 @@
   loop: ["default", "optional"]
   register: output_test_public_client_scopes
 
+- name: "Show the client options"
+  ansible.builtin.debug:
+    msg:
+      redirectUris: "{{ output_test_public_client.json[0].redirectUris }}"
+      webOrigins: "{{ output_test_public_client.json[0].webOrigins }}"
+      attributes: "{{ output_test_public_client.json[0].attributes }}"
+      directAccessGrantsEnabled: "{{ output_test_public_client.json[0].directAccessGrantsEnabled }}"
+      defaultScopes: "{{ output_test_public_client_scopes.results[0].json | map(attribute='name') | list }}"
+      optionalScopes: "{{ output_test_public_client_scopes.results[1].json | map(attribute='name') | list }}"
+
 - name: "Assert the client options"
   ansible.builtin.assert:
     that:
