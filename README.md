@@ -127,10 +127,32 @@ Creates a new Keycloak client with optional protocol mappers.
 - `_keycloak_client.protocol_mappers.groups` - Enable Groups mapper
 - `_keycloak_client.protocol_mappers.audience` - Enable Audience mapper
 - `_keycloak_client.assign_client_role_to_service_account` - Assign client role to service account
+- `_keycloak_client.redirect_uris` / `web_origins` - Lists of redirect URIs / web origins (default: `["*"]`)
+- `_keycloak_client.pkce_method` - e.g. `S256` (sets the attribute `pkce.code.challenge.method`)
+- `_keycloak_client.attributes` - Dict of further client attributes, e.g. `standard.token.exchange.enabled: "true"`
+- `_keycloak_client.standard_flow_enabled` / `direct_access_grants_enabled` - Booleans (Keycloak default: `true`)
+- `_keycloak_client.default_client_scopes` / `optional_client_scopes` - Names of existing client scopes to assign
+  (create them first with `clients/create_client_scope.yml`)
+
+If the client already exists (HTTP 409), the options `redirect_uris`, `web_origins`, `pkce_method`, `attributes`,
+`standard_flow_enabled` and `direct_access_grants_enabled` are applied to it (attributes are merged); without any of
+them, an existing client is left untouched.
 
 **Outputs:**
 - `client_uuid` - UUID of the created client
 - `keycloak_client` - Client details
+
+#### `clients/create_client_scope.yml`
+Creates an OpenID Connect client scope (idempotent, 409 is ignored).
+
+**Required Variables:** `keycloak.url.external`, `_keycloak_access_token`, `_keycloak_realm_name`,
+`_keycloak_client_scope_name`
+
+**Optional Variables:** `_keycloak_client_scope_description`, `_keycloak_client_scope_include_in_token_scope` (default: `true`)
+
+#### `clients/assign_client_scope.yml`
+Assigns an existing client scope to the client `client_uuid` as `default` or `optional` scope
+(`_keycloak_client_scope_kind`, `_keycloak_client_scope_name`). Used by `create_client.yml`.
 
 #### `clients/get_client_by_client_id.yml`
 Retrieves a client by its client ID.

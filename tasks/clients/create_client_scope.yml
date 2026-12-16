@@ -1,0 +1,31 @@
+### Inputs
+- name: "KEYCLOAK_CLIENT | Assert inputs | create_client_scope.yml"
+  ansible.builtin.assert:
+    that:
+      - (keycloak.url.external is defined) and (keycloak.url.external|length > 0)       # Auth URL of the Keycloak instance
+      - (_keycloak_access_token is defined) and (_keycloak_access_token|length > 0)     # Access token to authenticate with Keycloak
+      - (_keycloak_realm_name is defined) and (_keycloak_realm_name|length > 0)         # Name of the Keycloak realm
+      - (_keycloak_client_scope_name is defined) and (_keycloak_client_scope_name|length > 0)  # Name of the client scope
+
+### Optional Inputs
+# - _keycloak_client_scope_description=...                      # Description of the client scope
+# - _keycloak_client_scope_include_in_token_scope=true|false    # Show the scope in the 'scope' claim of tokens (default: true)
+
+- name: "KEYCLOAK_CLIENT | Create client scope '{{ _keycloak_client_scope_name }}'"
+  ansible.builtin.uri:
+    url: "{{ keycloak.url.external }}/admin/realms/{{ _keycloak_realm_name }}/client-scopes"
+    validate_certs: false
+    method: POST
+    headers:
+      authorization: "Bearer {{ _keycloak_access_token }}"
+    body_format: json
+    body:
+      name: "{{ _keycloak_client_scope_name }}"
+      description: "{{ _keycloak_client_scope_description | default('') }}"
+      protocol: "openid-connect"
+      attributes:
+        include.in.token.scope: "{{ _keycloak_client_scope_include_in_token_scope | default(true) | bool | lower }}"
+        display.on.consent.screen: "true"
+    status_code: 201, 409
+  changed_when: output_create_client_scope.status == 201
+  register: output_create_client_scope
